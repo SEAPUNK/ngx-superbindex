@@ -1,4 +1,4 @@
-const { transformSync } = require('esbuild')
+const { buildSync, transformSync } = require('esbuild')
 const { minify: minifyXml } = require('minify-xml')
 const { mkdirSync, readFileSync, writeFileSync } = require('node:fs')
 const { join } = require('node:path')
@@ -8,11 +8,19 @@ const src = join(__dirname, 'src')
 const output = join(__dirname, 'public')
 
 const read = name => readFileSync(join(src, name), 'utf8')
-const minify = (code, loader) => transformSync(code, { loader, minify: true }).code.trim()
+const bundle = entryPoint => buildSync({
+    bundle: true,
+    entryPoints: [join(src, entryPoint)],
+    format: 'iife',
+    minify: true,
+    write: false,
+}).outputFiles[0].text.trim()
+
+const minifyCss = code => transformSync(code, { loader: 'css', minify: true }).code.trim()
 
 const values = {
-    script: minify(read('main.js'), 'js'),
-    style: minify(read('main.css'), 'css'),
+    script: bundle('main.js'),
+    style: minifyCss(read('main.css')),
     version,
 }
 

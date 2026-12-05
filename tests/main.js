@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict')
 const { execFileSync } = require('node:child_process')
-const { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } = require('node:fs')
+const { chmodSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } = require('node:fs')
 const { tmpdir } = require('node:os')
 const { join } = require('node:path')
 const { after, before, describe, it } = require('node:test')
@@ -52,6 +52,14 @@ describe('ngx-superbindex on nginx', () => {
         }
 
         writeFileSync(join(fixtures, 'phasellus', 'nested'), '')
+        writeFileSync(join(fixtures, 'sed'), Buffer.alloc(2048))
+        writeFileSync(join(fixtures, 'etiam'), Buffer.alloc(1500))
+
+        const modified = new Date('2024-03-05T14:07:09Z')
+
+        for (const name of ['phasellus', 'fusce', 'orci', 'sed', 'etiam', 'pellentesque']) {
+            utimesSync(join(fixtures, name), modified, modified)
+        }
 
         for (const path of [fixtures, join(fixtures, 'phasellus')]) {
             chmodSync(path, 0o755)
@@ -121,6 +129,33 @@ describe('ngx-superbindex on nginx', () => {
         ])
     })
 
+    it('shows size and modified date columns', async () => {
+        const { body } = await get('/')
+
+        const rows = [...body.matchAll(/<li [^>]*>([\s\S]*?)<\/li>/g)].map(([, row]) => ({
+            modified: row.match(/<time [^>]*>([^<]*)<\/time>/)[1],
+            name: row.match(/data-name="([^"]*)"/)[1],
+            size: row.match(/<span class="asset-size">([^<]*)<\/span>/)[1],
+        }))
+
+        assert.deepEqual(rows.map(row => [row.name, row.size, row.modified]), [
+            ['fusce', '-', '2024-03-05 14:07'],
+            ['orci', '-', '2024-03-05 14:07'],
+            ['phasellus', '-', '2024-03-05 14:07'],
+            ['etiam', '1.5 KiB', '2024-03-05 14:07'],
+            ['pellentesque', '0 B', '2024-03-05 14:07'],
+            ['sed', '2.0 KiB', '2024-03-05 14:07'],
+        ])
+    })
+
+    it('renders sortable column headers with a data-modified attribute per row', async () => {
+        const { body } = await get('/')
+
+        assert.match(body, /data-sort-key="name"/)
+        assert.match(body, /data-sort-key="modified"/)
+        assert.equal(body.match(/data-modified="2024-03-05T14:07:09/g).length, 6)
+    })
+
     it('shows the current path in the title', async () => {
         assert.equal(getTitle((await get('/')).body), '/')
         assert.equal(getTitle((await get('/phasellus/')).body), '/phasellus/')
@@ -138,7 +173,7 @@ describe('ngx-superbindex on nginx', () => {
 
         assert.ok(body.includes(`<meta name="version" content="${version}">`))
         assert.match(body, /<style>[^<]*--color-base00/)
-        assert.match(body, /<script>[^<]*customElements\.define/)
+        assert.match(body, /<script>[\s\S]*customElements\.define[\s\S]*<\/script>/)
     })
 
     it('does not override colors by default', async () => {

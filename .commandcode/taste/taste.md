@@ -3,4 +3,7 @@
 - For Node `engines`, prefers an open-ended range starting at the oldest still-supported LTS (e.g. `>=22.12`) rather than pinning to the latest major. Confidence: 0.5
 - Prefers end-to-end tests that run the real deployment path (e.g. nginx in a container checking actual output) over browser-based tests with puppeteer/headless Chrome for server-side transforms. Confidence: 0.6
 - When a command or tool fails due to an environment/sandbox issue (e.g. Docker networking errors), don't automatically work around it by retrying with different flags or alternatives; stop and report what failed so the user can look into it. Confidence: 0.8
+- When given several features at once, wants them written into a todo list so nothing is forgotten and tackled one at a time, not all together. Confidence: 0.5
 - When adding npm packages, always install via the CLI (e.g. `npm install -D esbuild`) so the latest version is used; never hand-write version ranges in package.json. Confidence: 0.8
+- Wants notes kept on the tasks being done (in the task list, with what was decided and done) so the assistant doesn't forget what the user asked for. Confidence: 0.6
+- When working through a list of tasks, don't auto-advance to the next one; pause after finishing each task so the user can review it before starting the next. Confidence: 0.85

@@ -1,3 +1,5 @@
+import fuzzysort from 'fuzzysort'
+
 const CustomElement = ParentClass => class CustomElement extends ParentClass {
     static define() {
         customElements.define(this.tagName, this, {
@@ -22,15 +24,18 @@ class AssetLink extends CustomElement(HTMLAnchorElement) {
 
     highlighted = false
 
-    highlight(highlightedGraphemes) {
-        const regExp = new RegExp(`^(${highlightedGraphemes})`, 'iu')
-
-        this.highlighted = highlightedGraphemes !== '' && regExp.test(this.name)
+    highlight(result) {
+        this.highlighted = result !== undefined
 
         if (this.highlighted) {
-            const template = '<mark class="asset-mark">$1</mark>'
+            this.replaceChildren(...result.highlight(match => {
+                const mark = document.createElement('mark')
 
-            this.innerHTML = this.name.replace(regExp, template)
+                mark.className = 'asset-mark'
+                mark.textContent = match
+
+                return mark
+            }))
         } else {
             this.textContent = this.name
         }
@@ -61,10 +66,10 @@ class AssetItem extends CustomElement(HTMLLIElement) {
 
     link = this.getCustomElement(AssetLink)
 
-    highlight(highlightedGraphemes) {
-        this.link.highlight(highlightedGraphemes)
+    highlight(query, result) {
+        this.link.highlight(result)
 
-        const filtered = highlightedGraphemes === '' || this.link.highlighted
+        const filtered = query === '' || this.link.highlighted
 
         this.ariaHidden = filtered ? null : true
         this.classList.toggle('asset-item--filtered', !filtered)
@@ -83,36 +88,41 @@ class AssetList extends CustomElement(HTMLOListElement) {
     static tagName = 'asset-list'
     static tagType = 'ol'
 
-    highlightedGraphemes = ''
+    query = ''
     keystroke = this.keystroke.bind(this)
 
     highlight(key) {
         if (key === '') {
-            this.highlightedGraphemes = ''
+            this.query = ''
         } else {
-            this.highlightedGraphemes += key.toLocaleLowerCase()
+            this.query += key.toLocaleLowerCase()
         }
 
-        let firstHighlightedAssetItem
+        const assetItems = [...this.children]
 
-        for (const assetItem of this.children) {
-            assetItem.highlight(this.highlightedGraphemes)
+        const results = this.query === '' ? [] : fuzzysort.go(this.query, assetItems, {
+            key: assetItem => assetItem.link.name,
+            limit: 0,
+            threshold: 0,
+        })
 
-            if (firstHighlightedAssetItem === undefined && assetItem.highlighted) {
-                firstHighlightedAssetItem = assetItem
-            }
+        const bestResult = results[0]
+        const bestAssetItem = bestResult?.obj
+
+        for (const assetItem of assetItems) {
+            assetItem.highlight(this.query, assetItem === bestAssetItem ? bestResult : undefined)
         }
 
-        if (firstHighlightedAssetItem === undefined) {
-            if (this.highlightedGraphemes !== '') {
+        if (bestAssetItem === undefined) {
+            if (this.query !== '') {
                 this.highlight('')
             }
 
             return
         }
 
-        firstHighlightedAssetItem.focus()
-        firstHighlightedAssetItem.scrollIntoView({
+        bestAssetItem.focus()
+        bestAssetItem.scrollIntoView({
             behavior: 'smooth',
             block: 'nearest'
         })
@@ -139,8 +149,66 @@ class AssetList extends CustomElement(HTMLOListElement) {
     }
 }
 
+const sortKeys = {
+    modified: item => item.dataset.modified,
+    name: item => item.querySelector('a').dataset.name,
+}
+
+const compare = (a, b) => a < b ? -1 : a > b ? 1 : 0
+
+function sort(list, key, direction) {
+    const sign = direction === 'descending' ? -1 : 1
+    const getValue = sortKeys[key]
+
+    const items = [...list.children].sort((a, b) => {
+        const groups = compare(
+            a.classList.contains('asset-item--file'),
+            b.classList.contains('asset-item--file'),
+        )
+
+        if (groups !== 0) {
+            return groups
+        }
+
+        const valueA = getValue(a)
+        const valueB = getValue(b)
+
+        const result = key === 'name'
+            ? valueA.localeCompare(valueB, undefined, { numeric: true, sensitivity: 'base' })
+            : compare(valueA, valueB)
+
+        return result * sign
+    })
+
+    list.append(...items)
+}
+
+function mountSortButtons() {
+    const list = document.querySelector('.asset-list')
+    const buttons = document.querySelectorAll('.asset-sort')
+
+    for (const button of buttons) {
+        button.addEventListener('click', () => {
+            const active = button.classList.contains('asset-sort--active')
+            const flipped = button.dataset.sortDirection === 'ascending' ? 'descending' : 'ascending'
+            const direction = active ? flipped : button.dataset.sortKey === 'modified' ? 'descending' : 'ascending'
+
+            for (const other of buttons) {
+                other.classList.remove('asset-sort--active')
+                delete other.dataset.sortDirection
+            }
+
+            button.classList.add('asset-sort--active')
+            button.dataset.sortDirection = direction
+
+            sort(list, button.dataset.sortKey, direction)
+        })
+    }
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     AssetLink.define()
     AssetItem.define()
     AssetList.define()
+    mountSortButtons()
 })

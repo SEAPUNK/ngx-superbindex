@@ -8,6 +8,7 @@
     },
     "devDependencies": {
         "esbuild": "^0.28.2",
+        "fuzzysort": "^4.0.2",
         "minify-xml": "^4.5.2"
     },
     "engines": {
