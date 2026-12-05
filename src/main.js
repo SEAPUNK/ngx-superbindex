@@ -129,10 +129,24 @@ class AssetList extends CustomElement(HTMLOListElement) {
     }
 
     mount() {
-        document.body.addEventListener('keyup', this.keystroke)
+        document.body.addEventListener('keydown', this.keystroke)
     }
 
-    keystroke({ key }) {
+    keystroke(event) {
+        const { altKey, ctrlKey, isComposing, key, metaKey, repeat } = event
+
+        if (altKey || ctrlKey || isComposing || metaKey) {
+            return
+        }
+
+        if (key.length === 1 && this.query !== '') {
+            event.preventDefault()
+        }
+
+        if (repeat) {
+            return
+        }
+
         if (key === 'Escape') {
             this.highlight('')
 
