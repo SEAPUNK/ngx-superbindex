@@ -1,6 +1,6 @@
 {
-    "name": "ngx-superbindex",
-    "version": "2.0.1",
+    "name": "@seapunk/ngx-superbindex",
+    "version": "3.0.0",
     "scripts": {
         "build": "node build.js",
         "dev": "node --watch-path=src build.js",
