@@ -1,0 +1,2 @@
+- Prefers modern, simple tooling with as few dependencies as possible; wants old cruft (legacy build pipelines, extra tools) removed rather than preserved. Confidence: 0.6
+- Dislikes ad hoc hand-rolled scripts/regex for solved problems (e.g. minification); prefers an established library, and if none exists, skipping the feature. Confidence: 0.7

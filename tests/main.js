@@ -1,12 +1,14 @@
-const path = require('path')
+const assert = require('node:assert/strict')
+const path = require('node:path')
+const { after, before, beforeEach, describe, it } = require('node:test')
 const puppeteer = require('puppeteer')
 const { getActiveElementText, getExpectedList, getResultList } = require('./helper')
 
-let browser = undefined
-let page = undefined
-
 describe('ngx-superbindex', () => {
-    beforeAll(async () => {
+    let browser
+    let page
+
+    before(async () => {
         browser = await puppeteer.launch({
             args: [
                 '--allow-file-access-from-files',
@@ -24,38 +26,35 @@ describe('ngx-superbindex', () => {
         await page.goto(`file://${fixture}`)
     })
 
+    after(async () => {
+        await browser.close()
+    })
+
     describe('search as you type', () => {
         it('p, h, escape', async () => {
-            await page.keyboard.press('p');
+            await page.keyboard.press('p')
             const expectedListA = getExpectedList()
-            const resultListA = await getResultList(page)
             expectedListA[0].highlighted = true
             expectedListA[5].highlighted = true
-            expect(resultListA).withContext('after pressing p').toEqual(expectedListA)
+            assert.deepEqual(await getResultList(page), expectedListA, 'after pressing p')
 
-            await page.keyboard.press('h');
+            await page.keyboard.press('h')
             const expectedListB = getExpectedList()
-            const resultListB = await getResultList(page)
             expectedListB[0].highlighted = true
-            expect(resultListB).withContext('after pressing h').toEqual(expectedListB)
+            assert.deepEqual(await getResultList(page), expectedListB, 'after pressing h')
 
-            await page.keyboard.press('Escape');
-            const expectedListC = getExpectedList()
-            const resultListC = await getResultList(page)
-            expect(resultListC).withContext('after pressing escape').toEqual(expectedListC)
+            await page.keyboard.press('Escape')
+            assert.deepEqual(await getResultList(page), getExpectedList(), 'after pressing escape')
         })
 
         it('s, e, d, x', async () => {
-            await page.keyboard.type('sed');
+            await page.keyboard.type('sed')
             const expectedListA = getExpectedList()
-            const resultListA = await getResultList(page)
             expectedListA[3].highlighted = true
-            expect(resultListA).withContext('after typing sed').toEqual(expectedListA)
+            assert.deepEqual(await getResultList(page), expectedListA, 'after typing sed')
 
-            await page.keyboard.press('x');
-            const expectedListB = getExpectedList()
-            const resultListB = await getResultList(page)
-            expect(resultListB).withContext('after pressing x').toEqual(expectedListB)
+            await page.keyboard.press('x')
+            assert.deepEqual(await getResultList(page), getExpectedList(), 'after pressing x')
         })
     })
 
@@ -63,33 +62,24 @@ describe('ngx-superbindex', () => {
         it('p, e, escape', async () => {
             const expectedList = getExpectedList()
 
-            await page.keyboard.press('p');
-            const activeElementTextA = await getActiveElementText(page)
-            expect(activeElementTextA).withContext('after pressing p').toBe(expectedList[0].name)
+            await page.keyboard.press('p')
+            assert.equal(await getActiveElementText(page), expectedList[0].name, 'after pressing p')
 
-            await page.keyboard.press('e');
-            const activeElementTextB = await getActiveElementText(page)
-            expect(activeElementTextB).withContext('after pressing e').toBe(expectedList[5].name)
+            await page.keyboard.press('e')
+            assert.equal(await getActiveElementText(page), expectedList[5].name, 'after pressing e')
 
-            await page.keyboard.press('Escape');
-            const activeElementTextC = await getActiveElementText(page)
-            expect(activeElementTextC).withContext('after pressing escape').toBe(expectedList[5].name)
+            await page.keyboard.press('Escape')
+            assert.equal(await getActiveElementText(page), expectedList[5].name, 'after pressing escape')
         })
 
         it('s, e, d, x', async () => {
             const expectedList = getExpectedList()
 
-            await page.keyboard.type('sed');
-            const activeElementTextA = await getActiveElementText(page)
-            expect(activeElementTextA).withContext('after typing sed').toBe(expectedList[3].name)
+            await page.keyboard.type('sed')
+            assert.equal(await getActiveElementText(page), expectedList[3].name, 'after typing sed')
 
-            await page.keyboard.press('x');
-            const activeElementTextB = await getActiveElementText(page)
-            expect(activeElementTextB).withContext('after pressing x').toBe(expectedList[3].name)
+            await page.keyboard.press('x')
+            assert.equal(await getActiveElementText(page), expectedList[3].name, 'after pressing x')
         })
-    })
-
-    afterAll(async () => {
-        await browser.close()
     })
 })

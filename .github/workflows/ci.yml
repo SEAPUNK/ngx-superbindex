@@ -3,9 +3,6 @@ name: CI
 on:
   - pull_request
 
-env:
-  ENVIRONMENT: production
-
 jobs:
   CI:
     runs-on: ubuntu-latest
@@ -14,4 +11,5 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: package.json
-      - run: make ci
+      - run: npm ci
+      - run: npm test

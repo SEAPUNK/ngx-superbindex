@@ -1,7 +1,0 @@
-#!/usr/bin/env bash
-
-main() {
-	nginx -s reload
-}
-
-. "$(dirname $0)/run.sh"

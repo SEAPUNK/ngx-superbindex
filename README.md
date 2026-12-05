@@ -38,6 +38,16 @@ brew install nginx-full --with-xslt
 
 3. Restart nginx with `nginx -s reload` and *voilà*!
 
+## Page title
+
+To show the current path in the page title, pass nginx's `$uri` variable:
+
+```nginx
+location / {
+    xslt_string_param path $uri;
+}
+```
+
 ## Color theme
 
 A different color theme may be used by adding the following parameters:

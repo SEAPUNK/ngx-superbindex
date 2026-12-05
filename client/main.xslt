@@ -3,6 +3,8 @@
 <xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
     <xsl:output method="html" encoding="UTF-8" />
 
+    <xsl:param name="path" />
+
     <xsl:param name="color-base00" />
     <xsl:param name="color-base07" />
     <xsl:param name="color-base0D" />
@@ -39,7 +41,16 @@
 
         <html>
             <head>
-                <title>superbindex</title>
+                <title>
+                    <xsl:choose>
+                        <xsl:when test="$path != ''">
+                            <xsl:value-of select="$path" />
+                        </xsl:when>
+                        <xsl:otherwise>
+                            <xsl:text>superbindex</xsl:text>
+                        </xsl:otherwise>
+                    </xsl:choose>
+                </title>
 
                 <meta name="version" content="{{version}}" />
                 <meta name="viewport" content="initial-scale=1, shrink-to-fit=no, viewport-fit=cover, width=device-width, height=device-height" />
@@ -66,7 +77,7 @@
                             <a is="asset-link">
                                 <xsl:attribute name="aria-label">
                                     <xsl:value-of select="name()" />
-                                    <xsl:text> </xsl:text>
+                                    <xsl:text xml:space="preserve"> </xsl:text>
                                     <xsl:value-of select="." />
                                 </xsl:attribute>
 

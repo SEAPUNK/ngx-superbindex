@@ -1,7 +1,0 @@
-#!/usr/bin/env bash
-
-main() {
-	npx jasmine --config=jasmine.json
-}
-
-. "$(dirname $0)/run.sh"

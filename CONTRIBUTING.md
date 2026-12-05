@@ -2,53 +2,42 @@
 
 ## Requirements
 
-* A `darwin` or `linux` operating system
-* Node.js `v14+` with npm `v6+`
+* Node.js `v24+`
 
 ## Structure
 
 ```tree
 .
-├── client .......... source folder
-│   ├── scripts ..... JS files
-│   ├── styles ...... SASS files
-│   └── templates ... XSLT files
-├── public .......... distribution folder
-├── tasks ........... project tasks
-└── tests ........... test scripts
+├── client ......... source files (main.css, main.js, main.xslt)
+├── public ......... build output
+├── tests .......... test scripts
+└── build.js ....... minifies the XSLT, CSS and JS and inlines the latter two into the template
 ```
 
 ## Setup
 
-After cloning the project, install dependencies with:
-
 ```bash
-make install
-```
-
-## Task runner
-
-Check available tasks with:
-
-```bash
-make help
+npm ci
 ```
 
 ## Build
 
-To manually build the project, run:
-
 ```bash
-make build
+npm run build
 ```
 
-You may also point the `xslt_stylesheet` directive to `public/main.xslt` and automatically build and reload nginx with:
+This writes `public/superbindex.xslt`. To rebuild on every change to `client/`:
 
 ```bash
-make watch
+npm run dev
 ```
 
-## Code style
+You can point the `xslt_stylesheet` directive at `public/superbindex.xslt` and run `nginx -s reload` to see changes.
 
-* Scripts: [JSHint](http://jshint.com/)
-* Styles: [BEM](http://getbem.com/)
+## Test
+
+```bash
+npm test
+```
+
+This builds the project and runs the tests in headless Chrome.

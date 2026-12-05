@@ -1,19 +1,18 @@
 {
     "name": "ngx-superbindex",
     "version": "2.0.1",
+    "scripts": {
+        "build": "node build.js",
+        "dev": "node --watch-path=client build.js",
+        "test": "npm run build && node --test tests/main.js"
+    },
     "devDependencies": {
-        "chokidar-cli": "^3.0.0",
-        "jasmine": "^7.0.0",
-        "make-help": "1.0.2",
-        "mustache": "^4.2.0",
-        "puppeteer": "24.35.0",
-        "rollup": "^4.65.1",
-        "sass": "^1.106.1",
-        "terser": "^5.51.2"
+        "esbuild": "^0.25.0",
+        "minify-xml": "^4.5.2",
+        "puppeteer": "24.35.0"
     },
     "engines": {
-        "node": "^24",
-        "npm": "^11"
+        "node": "^24"
     },
     "private": true
 }
