@@ -1,85 +1,160 @@
 const assert = require('node:assert/strict')
-const path = require('node:path')
-const { after, before, beforeEach, describe, it } = require('node:test')
-const puppeteer = require('puppeteer')
-const { getActiveElementText, getExpectedList, getResultList } = require('./helper')
+const { execFileSync } = require('node:child_process')
+const { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } = require('node:fs')
+const { tmpdir } = require('node:os')
+const { join } = require('node:path')
+const { after, before, describe, it } = require('node:test')
 
-describe('ngx-superbindex', () => {
-    let browser
-    let page
+const image = 'nginx:alpine'
+const root = join(__dirname, '..')
+
+const docker = (...args) => execFileSync('docker', args, { encoding: 'utf8' }).trim()
+
+const parseLinks = html => {
+    const links = []
+
+    for (const [, attributes] of html.matchAll(/<a\s([^>]*)>/g)) {
+        const link = {}
+
+        for (const [, name, value] of attributes.matchAll(/([\w-]+)="([^"]*)"/g)) {
+            link[name] = value
+        }
+
+        links.push(link)
+    }
+
+    return links
+}
+
+const getTitle = html => html.match(/<title>([^<]*)<\/title>/)[1]
+
+describe('ngx-superbindex on nginx', () => {
+    let container
+    let fixtures
+    let origin
+
+    const get = async path => {
+        const response = await fetch(origin + path)
+        const body = await response.text()
+
+        return { body, response }
+    }
 
     before(async () => {
-        browser = await puppeteer.launch({
-            args: [
-                '--allow-file-access-from-files',
-                '--disable-setuid-sandbox',
-                '--no-sandbox',
-            ],
-            headless: true,
-        })
+        fixtures = mkdtempSync(join(tmpdir(), 'superbindex-'))
 
-        page = await browser.newPage()
+        for (const name of ['phasellus', 'fusce', 'orci']) {
+            mkdirSync(join(fixtures, name))
+        }
+
+        for (const name of ['sed', 'etiam', 'pellentesque']) {
+            writeFileSync(join(fixtures, name), '')
+        }
+
+        writeFileSync(join(fixtures, 'phasellus', 'nested'), '')
+
+        for (const path of [fixtures, join(fixtures, 'phasellus')]) {
+            chmodSync(path, 0o755)
+        }
+
+        container = docker(
+            'run', '--detach', '--rm',
+            '--publish', '127.0.0.1::80',
+            '--volume', `${join(__dirname, 'nginx.conf')}:/etc/nginx/nginx.conf:ro`,
+            '--volume', `${join(root, 'public', 'superbindex.xslt')}:/srv/superbindex.xslt:ro`,
+            '--volume', `${fixtures}:/srv/www:ro`,
+            image,
+        )
+
+        origin = `http://${docker('port', container, '80/tcp').split('\n')[0]}`
+
+        for (let attempt = 0; ; attempt++) {
+            try {
+                await fetch(origin)
+                break
+            } catch (error) {
+                if (attempt >= 50) {
+                    throw error
+                }
+
+                await new Promise(resolve => setTimeout(resolve, 100))
+            }
+        }
     })
 
-    beforeEach(async () => {
-        const fixture = path.join(__dirname, 'fixture.xml')
-        await page.goto(`file://${fixture}`)
+    after(() => {
+        if (container) {
+            docker('stop', '--time', '1', container)
+        }
+
+        if (fixtures) {
+            rmSync(fixtures, { force: true, recursive: true })
+        }
     })
 
-    after(async () => {
-        await browser.close()
+    it('serves an html page', async () => {
+        const { body, response } = await get('/')
+
+        assert.equal(response.status, 200)
+        assert.match(response.headers.get('content-type'), /^text\/html/)
+        assert.ok(body.startsWith('<!DOCTYPE html>'))
+        assert.doesNotMatch(body, /\{\{/)
     })
 
-    describe('search as you type', () => {
-        it('p, h, escape', async () => {
-            await page.keyboard.press('p')
-            const expectedListA = getExpectedList()
-            expectedListA[0].highlighted = true
-            expectedListA[5].highlighted = true
-            assert.deepEqual(await getResultList(page), expectedListA, 'after pressing p')
+    it('lists directories before files, each with a link', async () => {
+        const { body } = await get('/')
 
-            await page.keyboard.press('h')
-            const expectedListB = getExpectedList()
-            expectedListB[0].highlighted = true
-            assert.deepEqual(await getResultList(page), expectedListB, 'after pressing h')
+        const links = parseLinks(body).map(link => ({
+            ariaLabel: link['aria-label'],
+            className: link.class,
+            href: link.href,
+            name: link['data-name'],
+        }))
 
-            await page.keyboard.press('Escape')
-            assert.deepEqual(await getResultList(page), getExpectedList(), 'after pressing escape')
-        })
-
-        it('s, e, d, x', async () => {
-            await page.keyboard.type('sed')
-            const expectedListA = getExpectedList()
-            expectedListA[3].highlighted = true
-            assert.deepEqual(await getResultList(page), expectedListA, 'after typing sed')
-
-            await page.keyboard.press('x')
-            assert.deepEqual(await getResultList(page), getExpectedList(), 'after pressing x')
-        })
+        assert.deepEqual(links, [
+            { ariaLabel: 'directory fusce', className: 'asset-link asset-link--directory', href: 'fusce/', name: 'fusce' },
+            { ariaLabel: 'directory orci', className: 'asset-link asset-link--directory', href: 'orci/', name: 'orci' },
+            { ariaLabel: 'directory phasellus', className: 'asset-link asset-link--directory', href: 'phasellus/', name: 'phasellus' },
+            { ariaLabel: 'file etiam', className: 'asset-link asset-link--file', href: 'etiam', name: 'etiam' },
+            { ariaLabel: 'file pellentesque', className: 'asset-link asset-link--file', href: 'pellentesque', name: 'pellentesque' },
+            { ariaLabel: 'file sed', className: 'asset-link asset-link--file', href: 'sed', name: 'sed' },
+        ])
     })
 
-    describe('tab focus', () => {
-        it('p, e, escape', async () => {
-            const expectedList = getExpectedList()
+    it('shows the current path in the title', async () => {
+        assert.equal(getTitle((await get('/')).body), '/')
+        assert.equal(getTitle((await get('/phasellus/')).body), '/phasellus/')
+    })
 
-            await page.keyboard.press('p')
-            assert.equal(await getActiveElementText(page), expectedList[0].name, 'after pressing p')
+    it('lists the contents of a subdirectory', async () => {
+        const { body } = await get('/phasellus/')
 
-            await page.keyboard.press('e')
-            assert.equal(await getActiveElementText(page), expectedList[5].name, 'after pressing e')
+        assert.deepEqual(parseLinks(body).map(link => link['data-name']), ['nested'])
+    })
 
-            await page.keyboard.press('Escape')
-            assert.equal(await getActiveElementText(page), expectedList[5].name, 'after pressing escape')
-        })
+    it('includes the version and the inlined style and script', async () => {
+        const { version } = require('../package.json')
+        const { body } = await get('/')
 
-        it('s, e, d, x', async () => {
-            const expectedList = getExpectedList()
+        assert.ok(body.includes(`<meta name="version" content="${version}">`))
+        assert.match(body, /<style>[^<]*--color-base00/)
+        assert.match(body, /<script>[^<]*customElements\.define/)
+    })
 
-            await page.keyboard.type('sed')
-            assert.equal(await getActiveElementText(page), expectedList[3].name, 'after typing sed')
+    it('does not override colors by default', async () => {
+        const { body } = await get('/')
 
-            await page.keyboard.press('x')
-            assert.equal(await getActiveElementText(page), expectedList[3].name, 'after pressing x')
-        })
+        assert.equal(body.match(/<style>/g).length, 1)
+    })
+
+    it('overrides colors with xslt_string_param', async () => {
+        const { body } = await get('/themed/')
+
+        assert.equal(body.match(/<style>/g).length, 2)
+        assert.ok(body.includes(':root {--color-base00: #002635;--color-base07: #fafaf8;--color-base0D: #5dd7b9;--color-base0E: #9a70a4;}'))
+    })
+
+    it('falls back to the default title without a path param', async () => {
+        assert.equal(getTitle((await get('/themed/')).body), 'superbindex')
     })
 })

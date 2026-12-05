@@ -1,2 +1,6 @@
 - Prefers modern, simple tooling with as few dependencies as possible; wants old cruft (legacy build pipelines, extra tools) removed rather than preserved. Confidence: 0.6
 - Dislikes ad hoc hand-rolled scripts/regex for solved problems (e.g. minification); prefers an established library, and if none exists, skipping the feature. Confidence: 0.7
+- For Node `engines`, prefers an open-ended range starting at the oldest still-supported LTS (e.g. `>=22.12`) rather than pinning to the latest major. Confidence: 0.5
+- Prefers end-to-end tests that run the real deployment path (e.g. nginx in a container checking actual output) over browser-based tests with puppeteer/headless Chrome for server-side transforms. Confidence: 0.6
+- When a command or tool fails due to an environment/sandbox issue (e.g. Docker networking errors), don't automatically work around it by retrying with different flags or alternatives; stop and report what failed so the user can look into it. Confidence: 0.8
+- When adding npm packages, always install via the CLI (e.g. `npm install -D esbuild`) so the latest version is used; never hand-write version ranges in package.json. Confidence: 0.8

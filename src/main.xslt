@@ -77,7 +77,7 @@
                             <a is="asset-link">
                                 <xsl:attribute name="aria-label">
                                     <xsl:value-of select="name()" />
-                                    <xsl:text xml:space="preserve"> </xsl:text>
+                                    <xsl:text>&#32;</xsl:text>
                                     <xsl:value-of select="." />
                                 </xsl:attribute>
 

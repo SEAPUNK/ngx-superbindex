@@ -2,13 +2,14 @@
 
 ## Requirements
 
-* Node.js `v24+`
+* Node.js `v22.12+`
+* Docker (for the tests)
 
 ## Structure
 
 ```tree
 .
-├── client ......... source files (main.css, main.js, main.xslt)
+├── src ............ source files (main.css, main.js, main.xslt)
 ├── public ......... build output
 ├── tests .......... test scripts
 └── build.js ....... minifies the XSLT, CSS and JS and inlines the latter two into the template
@@ -26,7 +27,7 @@ npm ci
 npm run build
 ```
 
-This writes `public/superbindex.xslt`. To rebuild on every change to `client/`:
+This writes `public/superbindex.xslt`. To rebuild on every change to `src/`:
 
 ```bash
 npm run dev
@@ -40,4 +41,4 @@ You can point the `xslt_stylesheet` directive at `public/superbindex.xslt` and r
 npm test
 ```
 
-This builds the project and runs the tests in headless Chrome.
+This builds the project, starts nginx in a Docker container with the built stylesheet, and checks the HTML it serves. Docker is required.

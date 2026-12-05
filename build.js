@@ -4,10 +4,10 @@ const { mkdirSync, readFileSync, writeFileSync } = require('node:fs')
 const { join } = require('node:path')
 const { version } = require('./package.json')
 
-const client = join(__dirname, 'client')
+const src = join(__dirname, 'src')
 const output = join(__dirname, 'public')
 
-const read = name => readFileSync(join(client, name), 'utf8')
+const read = name => readFileSync(join(src, name), 'utf8')
 const minify = (code, loader) => transformSync(code, { loader, minify: true }).code.trim()
 
 const values = {
